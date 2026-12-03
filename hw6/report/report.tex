@@ -1,0 +1,336 @@
+% !TeX program = xelatex
+\documentclass[UTF8,zihao=-4]{ctexart}
+
+% -------------------- 页面与基础设置 --------------------
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\linespread{1.25}\selectfont
+\setlength{\parindent}{2em}
+
+% -------------------- 数学与排版 --------------------
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% -------------------- 基本信息宏 --------------------
+\newcommand{\ReportCourse}{2026 机器学习}
+\newcommand{\ReportNo}{6}
+\newcommand{\ReportName}{徐厚泽}
+\newcommand{\ReportStudentID}{26113050327}
+
+% -------------------- 页眉页脚 --------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% -------------------- 代码样式 --------------------
+\lstdefinestyle{PythonCode}{
+  language=Python,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  xleftmargin=2.2em,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  stringstyle=\color{green!40!black},
+  commentstyle=\color{gray!70!black},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=flexible,
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!3}
+}
+\lstset{style=PythonCode}
+
+% -------------------- 图表与列表样式 --------------------
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\setlist{itemsep=0.25em,topsep=0.25em,parsep=0pt,partopsep=0pt}
+
+% -------------------- 常用自定义命令 --------------------
+\newcommand{\mlExperiment}[2]{\subsection{实验#1：#2}}
+\newcommand{\mlConclusion}[1]{\par\noindent\textbf{结论#1：}}
+
+\emergencystretch=2em
+\input{results_rows.tex}
+
+\begin{document}
+
+% -------------------- 封面 --------------------
+\begin{titlepage}
+  \centering
+  \vspace*{1.2cm}
+  {\heiti\zihao{1}\ReportCourse\par}
+  \vspace{1.5em}
+  {\heiti\zihao{1}课程报告\ReportNo\par}
+  \vfill
+  {\kaishu\zihao{-3}姓名：\ReportName\par}
+  \vspace{0.8em}
+  {\kaishu\zihao{-3}学号：\ReportStudentID\par}
+  \vfill
+\end{titlepage}
+
+% -------------------- 正文 --------------------
+\section{任务描述}
+本次实验设计一个历史房价数据的监督回归系统。给定波士顿地区的 13 维房屋与区域特征向量 $\mathbf{x}\in\mathbb{R}^{13}$，学习连续映射 $f(\mathbf{x})\approx y$，
+其中 $y$ 为该地区自住房屋价格中位数（MEDV，单位为千美元）。
+比较题目指定的四种算法：岭回归（Ridge）、Lasso 回归、支持向量回归（SVR）和多层感知机（MLP），并引入普通最小二乘回归（OLS）作为统一线性基线。
+目标是在一致的数据划分和评价协议下考察正则化与非线性建模对预测性能的影响，而非预测某套实际房屋的当前市场价格。
+
+\section{数据描述}
+\subsection{数据来源与特征}
+题目指定 Boston House Prices 数据集\cite{kaggle}，本实验直接复用作业 4 缓存的 \texttt{boston.csv}（与作业 2、3 的文件校验和相同）。
+历史数据包含 506 条区域记录，每条有 13 个输入特征和一个连续标签；读取时检查矩阵形状及数值有限性，未发现缺失值。
+目标 MEDV 的范围为 5.0--50.0，均值为 22.533，标准差为 9.188，共有 16 条记录达到上限 50。
+
+\begin{table}[H]
+  \centering
+  \caption{Boston 数据集的输入特征}
+  \begin{tabularx}{\textwidth}{lXlX}
+    \toprule
+    特征 & 含义 & 特征 & 含义 \\
+    \midrule
+    CRIM & 人均犯罪率 & ZN & 大面积住宅用地占比 \\
+    INDUS & 非零售商业用地占比 & CHAS & 是否邻近查尔斯河 \\
+    NOX & 氮氧化物浓度 & RM & 平均房间数 \\
+    AGE & 1940 年前建成的自住房比例 & DIS & 到就业中心的加权距离 \\
+    RAD & 放射状公路可达性指数 & TAX & 财产税率 \\
+    PTRATIO & 学生与教师人数之比 & B & 黑人居民占比的历史变换量 \\
+    LSTAT & 历史定义的低社会地位人口比例 & & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{数据局限}
+原数据集产生于 1970 年代的经济学研究，目标存在上限，且特征 B 蕴含有关种族隔离与房价的有问题假设。
+scikit-learn 因伦理问题在 1.0 中弃用了 \texttt{load\_boston}，并于 1.2 移除\cite{boston}。
+为保持课程要求及前几次作业的可比性，本实验仅在历史基准上统一保留原始 13 个特征。
+预测精度并不能证明特征合理、公平或存在因果关系；本系统不应部署到真实房价估值、贷款审批等决策场景。
+
+\section{数据预处理与评价协议}
+\subsection{划分及标准化}
+使用 NumPy \texttt{RandomState(42)} 生成一次随机排列，前 404 条（约 80\%）作为开发集，剩余 102 条作为独立测试集。
+在开发集内使用打乱的五折交叉验证（随机种子 42），每折使用 323 或 324 条拟合、80 或 81 条验证。
+四种模型和基线共用完全相同的索引，验证折平均 RMSE 最低的参数组合被选中，然后在全部 404 条开发样本上重新拟合。
+测试集只用于最终评价，不参与参数选择。
+
+不同特征的单位和数量级差异明显。例如财产税率与是否临河的二值变量不能直接等尺度用于距离与正则化。
+对每列特征使用当前训练折的均值和标准差执行 Z-score 标准化：
+\[
+    \widetilde{x}_{ij}=\frac{x_{ij}-\mu_j}{\sigma_j}.
+\]
+实际通过 \texttt{Pipeline} 将标准化器与回归器绑定，交叉验证每次只在训练折上拟合标准化器，验证集与测试集使用相应统计量转换。
+OLS、Ridge、Lasso 与 SVR 直接拟合原始价格；MLP 额外在每个训练折上对标签标准化，使网络优化更稳定，推理时通过逆变换恢复千美元单位。
+不进行数据增强、异常值删除，也不截断模型输出。
+
+\subsection{评价指标}
+设测试集样本数为 $m$，实际价格为 $y_i$，预测值为 $\hat y_i$，使用以下四个指标：
+\begin{align*}
+\mathrm{MSE}&=\frac{1}{m}\sum_{i=1}^{m}(y_i-\hat y_i)^2,
+&\mathrm{RMSE}&=\sqrt{\mathrm{MSE}},\\
+\mathrm{MAE}&=\frac{1}{m}\sum_{i=1}^{m}|y_i-\hat y_i|,
+&R^2&=1-\frac{\sum_i(y_i-\hat y_i)^2}{\sum_i(y_i-\bar y)^2}.
+\end{align*}
+RMSE 与 MAE 使用千美元为单位，MSE 为其平方单位；三者越小越好。
+$R^2$ 衡量相对均值预测所解释的变异比例，越大越好，但可能为负。
+RMSE 对大误差更敏感，因此用它作为本实验统一参数选择依据。
+
+\section{算法介绍}
+\subsection{OLS、Ridge 与 Lasso 回归}
+三种线性模型均使用 $f(\mathbf{x})=\mathbf{w}^{\mathsf T}\widetilde{\mathbf{x}}+b$，主要区别在于目标函数。
+OLS 最小化训练残差平方和 $\|\mathbf{y}-X\mathbf{w}-b\mathbf{1}\|_2^2$，但共线特征可能使系数不稳定。
+
+Ridge 在最小二乘目标中加入 $L_2$ 惩罚：
+\[
+ \min_{\mathbf{w},b}\ \|\mathbf{y}-X\mathbf{w}-b\mathbf{1}\|_2^2
+     +\alpha\|\mathbf{w}\|_2^2.
+\]
+对中心化后的设计矩阵 $X_c$ 与标签 $\mathbf{y}_c$，权重满足
+$\mathbf{w}=(X_c^{\mathsf T}X_c+\alpha I)^{-1}X_c^{\mathsf T}\mathbf{y}_c$。
+正则项抑制过大的权重，可以缓解多重共线性，但通常不会将系数精确置零。
+
+Lasso 使用 $L_1$ 惩罚，按 scikit-learn 的定义有
+\[
+ \min_{\mathbf{w},b}\ \frac{1}{2n}\|\mathbf{y}-X\mathbf{w}-b\mathbf{1}\|_2^2
+     +\alpha\|\mathbf{w}\|_1.
+\]
+坐标下降法固定其他权重并更新第 $j$ 个权重：
+\[
+ w_j\leftarrow\frac{S(\rho_j,\alpha)}{\|\mathbf{x}_j\|_2^2/n},\qquad
+ S(t,a)=\mathrm{sign}(t)\max(|t|-a,0),
+\]
+其中 $\rho_j=\mathbf{x}_j^{\mathsf T}(\mathbf{y}-b\mathbf{1}-\sum_{k\ne j}\mathbf{x}_kw_k)/n$。
+软阈值算子可产生精确零权重，因此 Lasso 有潜在的特征选择作用。
+两种正则化均不惩罚截距；由于损失归一化不同，两者的 $\alpha$ 数值不能直接比较。
+在原始特征上，两者仍是线性函数，无法直接表达复杂的特征交互。
+
+\subsection{支持向量回归（SVR）}
+SVR 在特征空间 $\phi(\mathbf{x})$ 中寻找平坦且误差尽量位于 $\varepsilon$ 容忍带内的回归函数，原始问题为
+\begin{align*}
+ \min_{\mathbf{w},b,\boldsymbol{\xi},\boldsymbol{\xi}^{*}}\quad
+ &\frac12\|\mathbf{w}\|_2^2+C\sum_{i=1}^{n}(\xi_i+\xi_i^{*}),\\
+ \text{s.t.}\quad
+ &y_i-f(\mathbf{x}_i)\le\varepsilon+\xi_i,\\
+ &f(\mathbf{x}_i)-y_i\le\varepsilon+\xi_i^{*},\qquad
+ \xi_i,\xi_i^{*}\ge 0.
+\end{align*}
+其中 $C$ 控制带外误差的代价。使用径向基函数（RBF）核
+$K(\mathbf{x},\mathbf{x}')=\exp(-\gamma\|\widetilde{\mathbf{x}}-\widetilde{\mathbf{x}}'\|_2^2)$，
+预测函数为
+\[
+ f(\mathbf{x})=\sum_{i=1}^n(\beta_i-\beta_i^*)K(\mathbf{x}_i,\mathbf{x})+b.
+\]
+只有非零对偶系数对应的支持向量参与预测。
+$\gamma$ 决定局部作用范围；较大 $C$ 或 $\gamma$ 可能增强拟合能力但也增加过拟合风险。
+通过核函数，SVR 能以非线性方式描述区域特征与价格的关系。
+
+\subsection{多层感知机回归（MLP）}
+MLP 由全连接层和非线性激活构成。令 $\mathbf{h}^{(0)}=\widetilde{\mathbf{x}}$，隐藏层使用 ReLU 激活：
+\[
+ \mathbf{h}^{(l)}=\max(0,W^{(l)}\mathbf{h}^{(l-1)}+\mathbf{b}^{(l)}),
+ \qquad
+ \hat z=W^{(L+1)}\mathbf{h}^{(L)}+b^{(L+1)}.
+\]
+输出层采用线性激活，预测标准化标签 $z=(y-\mu_y)/\sigma_y$。
+优化带 $L_2$ 正则化的平方损失
+\[
+ \mathcal L=\frac{1}{2n}\sum_i(z_i-\hat z_i)^2
+      +\frac{\alpha}{2n}\sum_l\|W^{(l)}\|_F^2.
+\]
+通过反向传播计算梯度，再由 L-BFGS 近似二阶优化方法更新参数。
+数据量较小，故选用小型网络而不是大规模神经网络；通过交叉验证搜索隐藏层结构与正则强度。
+最终输出由 $\hat y=\sigma_y\hat z+\mu_y$ 恢复原始价格尺度。
+
+\section{算法实现}
+\subsection{系统结构}
+实现采用 Python、NumPy 与 scikit-learn 的成熟数值求解器，
+本次重点是完整的回归系统设计与同一协议下的算法对比，不重复实现底层求解器。
+代码分为三个模块：
+\begin{itemize}
+ \item \texttt{run\_experiments.py}：数据读取校验、固定划分、构造四种模型及基线、五折网格搜索、重新训练与测试，保存预处理和模型为一体的 Joblib 文件。
+ \item \texttt{analyze.py}：根据逐条预测重新计算指标，验证划分互斥与交叉验证记录，生成报告表格及对比图。
+ \item \texttt{predict.py}：读取按特征名排列的 CSV，加载指定的本地模型，输出原始量纲的预测结果。
+\end{itemize}
+
+核心训练流程如下（省略日志与参数定义）：
+\begin{lstlisting}
+folds = list(KFold(n_splits=5, shuffle=True,
+                   random_state=42).split(dev))
+for name, (model, grid) in specifications().items():
+    pipe = Pipeline([('scale', StandardScaler()),
+                     ('model', model)])
+    search = GridSearchCV(
+        pipe, grid, cv=folds,
+        scoring='neg_root_mean_squared_error',
+        return_train_score=True, n_jobs=1,
+        refit=True, error_score='raise')
+    search.fit(X[dev], y[dev])
+    pred = search.predict(X[test])
+    test_metrics = metrics(y[test], pred)
+\end{lstlisting}
+MLP 的模型部分由 \texttt{TransformedTargetRegressor} 包装，
+使标签尺度的转换也在交叉验证内部完成。
+所有模型统一在 CPU 上执行，搜索单线程运行，并固定 MLP 权重初始化随机种子 42。
+使用课程规定的 \texttt{ml-26spring} 环境，NumPy 2.4.6、scikit-learn 1.9.1。
+运行命令及数据和结果路径详见作业目录 README。
+
+\subsection{超参数设置}
+\begin{table}[H]
+ \centering\small
+ \caption{预先设定的参数网格和五折选参结果}
+ \begin{tabularx}{\textwidth}{lXl}
+ \toprule
+ 模型 & 参数网格 & 最优参数 \\
+ \midrule
+ OLS & 无 & --- \\
+ Ridge & $\alpha\in\{0.001,0.01,0.1,1,10,30,100,300\}$ & $\alpha=10$ \\
+ Lasso & $\alpha\in\{0.001,0.005,0.01,0.03,0.1,0.3,1,3\}$ & $\alpha=0.01$ \\
+ SVR & $C\in\{1,10,30,100,300\}$；$\gamma\in\{0.01,0.03,0.1,0.3\}$；$\varepsilon\in\{0.1,0.5,1\}$ & \shortstack[l]{$C=300,\ \gamma=0.03$\\$\varepsilon=0.5$} \\
+ MLP & 隐藏层 $(16)$、$(32)$、$(32,16)$；$\alpha\in\{0.01,0.1,1,10\}$ & 单隐藏层 16，$\alpha=1$ \\
+ \bottomrule
+ \end{tabularx}
+\end{table}
+Ridge、Lasso、SVR、MLP 分别评估 8、8、60、12 个参数组合。
+Lasso 的最大迭代次数为 30,000、容差为 $10^{-7}$；
+MLP 的最大迭代次数为 3,000、最大函数调用次数为 50,000、容差为 $10^{-4}$。
+MLP 搜索与重新拟合合计有 3 次达到迭代上限并记录收敛警告，最终模型重新训练迭代 756 次。
+其他模型没有收敛警告。搜索的计算预算对各模型并不相同，因此不将网格搜索总时间直接视为算法自身效率的严格比较。
+
+\section{实验结果及分析}
+\subsection{整体比较}
+\begin{table}[H]
+ \centering
+ \caption{五折验证与独立测试集上的结果}
+ \label{tab:results}
+ \small
+ \begin{tabular}{lccccc}
+ \toprule
+ 模型 & CV RMSE & 测试 MSE & 测试 RMSE & 测试 MAE & 测试 $R^2$ \\
+ \midrule
+ \ResultRows
+ \bottomrule
+ \end{tabular}
+ \par\vspace{0.2em}\footnotesize CV RMSE 为所选参数的五折均值 $\pm$ 标准差（总体标准差）；其余为 102 条独立测试样本的指标。
+\end{table}
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=\textwidth]{figures/comparison.pdf}
+ \caption{五折验证 RMSE、独立测试 RMSE 与测试 $R^2$ 对比}
+ \label{fig:comparison}
+\end{figure}
+由表~\ref{tab:results} 和图~\ref{fig:comparison} 可见：
+\begin{itemize}
+ \item Ridge 与 Lasso 相对 OLS 的测试 RMSE 分别降低约 0.6\% 与 0.2\%，收益较小。
+ Ridge 的最优正则强度为 10，Lasso 选择较弱的正则化，最终仍保留全部 13 个非零系数；并非所有 Lasso 设置都能在最优预测效果下产生稀疏解。
+ \item RBF-SVR 的测试 RMSE 为 3.006，较 OLS 降低约 36.3\%，MAE 为 2.135，为本次实验最低。
+ 最终模型使用 329 个支持向量，占开发集的约 81.4\%。
+ \item MLP 的测试 RMSE 为 2.975，比 OLS 降低约 36.9\%，$R^2$ 达到 0.8757，均为本次实验最佳。
+ 选中的 $13\to16\to1$ 网络只有 241 个可训练参数，表明小型网络已能学习一定的非线性关系。
+ 两个非线性模型的 RMSE 差仅为 0.030 左右（未四舍五入约 0.0304），且 MAE 排名相反，不能据此断言 MLP 在总体上显著优于 SVR。
+\end{itemize}
+
+\subsection{预测与残差分析}
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.86\textwidth]{figures/prediction.pdf}
+ \caption{四种规定模型在测试集上的真实值与预测值（虚线为理想预测）}
+ \label{fig:prediction}
+\end{figure}
+图~\ref{fig:prediction}显示，非线性模型的预测点整体更接近理想对角线。
+在 MEDV 达到 50 的 4 条测试记录上，Ridge、Lasso、SVR、MLP 的平均残差（预测值减观测值）分别为 $-14.55$、$-14.28$、$-5.67$、$-4.12$ 千美元，均呈现平均低估。
+这既可能与高价样本稀少有关，也受标签上限及模型拟合能力影响；因观测价格存在截断，不能据此推断真实未截断价格。
+
+\begin{figure}[H]
+ \centering
+ \includegraphics[width=0.85\textwidth]{figures/residuals.pdf}
+ \caption{各模型测试残差分布（绿色三角为均值，箱体为四分位区间）}
+ \label{fig:residual}
+\end{figure}
+图~\ref{fig:residual}表明，SVR 与 MLP 的残差分布较线性模型更集中，但仍有较大的个别误差。
+交叉验证中，SVR 的训练折平均 RMSE 为 2.256、验证折为 3.474；MLP 分别为 1.871、3.265，存在训练与验证间的误差差距。
+两种非线性模型五折验证 RMSE 的标准差也大于线性模型，反映小样本下验证结果存在波动。
+此外，表中 CV 指标对应同一开发集上选出的最佳参数，并非独立的外部交叉验证估计。
+单个测试划分与单个初始化种子不足以保证接近的模型排名能推广到其他划分。
+
+\section{总结}
+本实验完成了数据校验、固定划分、无泄漏标准化、五折选参、独立测试、模型持久化和预测接口，满足四种指定回归算法的要求。
+统一评价显示：对 Boston 数据中的原始特征，正则化线性模型略优于 OLS；RBF-SVR 与 MLP 的非线性建模能力带来更明显的 RMSE 改善。
+本次 MLP 的 RMSE 最低，而 SVR 的 MAE 最低，选择模型时应结合误差指标与数据规模，而不是仅凭一个指标判断算法优劣。
+未来可通过嵌套交叉验证、多随机种子训练和扩展 SVR 的验证参数范围考察稳定性，也可研究剔除敏感变量对模型的影响。
+若面向真实房价估计，应改用适当的新数据集，进行公平性、时间外验证及不确定性评估。
+
+\begin{thebibliography}{9}
+\bibitem{kaggle} Boston House Prices. Kaggle 数据集。\url{https://www.kaggle.com/datasets/vikrishnan/boston-house-prices}.
+\bibitem{boston} scikit-learn 1.1.3 documentation, \texttt{load\_boston}. \url{https://scikit-learn.org/1.1/modules/generated/sklearn.datasets.load_boston.html}.
+\end{thebibliography}
+\end{document}
