@@ -1,0 +1,2 @@
+logistic: val=92.2000%, test=92.4900%, fit=10.9s
+svm: val=98.3500%, test=98.3400%, fit=136.6s

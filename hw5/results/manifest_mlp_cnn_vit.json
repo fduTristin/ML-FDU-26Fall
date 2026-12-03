@@ -1,0 +1,84 @@
+{
+  "created_utc": "2026-12-03T05:56:12.603313+00:00",
+  "python": "3.11.15",
+  "platform": "Linux-7.0.0-1017-azure-x86_64-with-glibc2.39",
+  "cpu": "x86_64",
+  "numpy": "2.4.6",
+  "sklearn": "1.9.1",
+  "torch": "2.14.1+cu130",
+  "cuda": "13.0",
+  "threads": 8,
+  "data": {
+    "split_seed": 42,
+    "n_train": 54000,
+    "n_val": 6000,
+    "n_test": 10000,
+    "train_index_sha256": "ea3eda5fda1c8e30d0bf8e87285d9d8d1068a9466f2994f8e73c0b55bf2c110c",
+    "val_index_sha256": "a79e9c794b53781bb235679dacf59be1a0ba72c6a6e3c5318bbbadc4db4a6376",
+    "source_md5": {
+      "train-images-idx3-ubyte.gz": "f68b3c2dcbeaaa9fbdd348bbdeb94873",
+      "train-labels-idx1-ubyte.gz": "d53e105ee54ea40749a09fcbcd1e9432",
+      "t10k-images-idx3-ubyte.gz": "9fb629c4189551a2d022fa330f9573f3",
+      "t10k-labels-idx1-ubyte.gz": "ec29112dd5afa0611ce80d1b7f02629c"
+    },
+    "class_counts": {
+      "train": [
+        5331,
+        6068,
+        5362,
+        5518,
+        5258,
+        4879,
+        5326,
+        5638,
+        5266,
+        5354
+      ],
+      "val": [
+        592,
+        674,
+        596,
+        613,
+        584,
+        542,
+        592,
+        627,
+        585,
+        595
+      ],
+      "test": [
+        980,
+        1135,
+        1032,
+        1010,
+        982,
+        892,
+        958,
+        1028,
+        974,
+        1009
+      ]
+    }
+  },
+  "gpu": "NVIDIA A100 80GB PCIe",
+  "deterministic_algorithms": true,
+  "arguments": {
+    "models": [
+      "mlp",
+      "cnn",
+      "vit"
+    ],
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "epochs": 20,
+    "batch_size": 256,
+    "device": "cuda",
+    "threads": 8,
+    "data_dir": null
+  },
+  "neural_device": "cuda",
+  "shallow_device": null
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "comparison": "cnn_vs_logistic",
+    "cnn_only_correct": 684,
+    "other_only_correct": 22,
+    "mcnemar_exact_p": 1.8508899418367966e-171,
+    "holm_p": 7.403559767347187e-171
+  },
+  {
+    "comparison": "cnn_vs_svm",
+    "cnn_only_correct": 107,
+    "other_only_correct": 30,
+    "mcnemar_exact_p": 2.434599941375845e-11,
+    "holm_p": 2.434599941375845e-11
+  },
+  {
+    "comparison": "cnn_vs_mlp",
+    "cnn_only_correct": 151,
+    "other_only_correct": 27,
+    "mcnemar_exact_p": 4.2049547774254845e-22,
+    "holm_p": 1.2614864332276453e-21
+  },
+  {
+    "comparison": "cnn_vs_vit",
+    "cnn_only_correct": 160,
+    "other_only_correct": 36,
+    "mcnemar_exact_p": 7.409130807174074e-20,
+    "holm_p": 1.4818261614348148e-19
+  }
+]

@@ -1,0 +1,360 @@
+% !TeX program = xelatex
+\documentclass[UTF8,zihao=-4]{ctexart}
+
+% -------------------- 页面与基础设置 --------------------
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\linespread{1.25}\selectfont
+\setlength{\parindent}{2em}
+
+% -------------------- 数学与排版 --------------------
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% -------------------- 基本信息宏 --------------------
+\newcommand{\ReportCourse}{2026 机器学习}
+\newcommand{\ReportNo}{5}
+\newcommand{\ReportName}{徐厚泽}
+\newcommand{\ReportStudentID}{26113050327}
+
+% -------------------- 页眉页脚 --------------------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% -------------------- 代码样式 --------------------
+\lstdefinestyle{PythonCode}{
+  language=Python,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  xleftmargin=2.2em,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  stringstyle=\color{green!40!black},
+  commentstyle=\color{gray!70!black},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=flexible,
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!3}
+}
+\lstset{style=PythonCode}
+
+% -------------------- 图表与列表样式 --------------------
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\setlist{itemsep=0.25em,topsep=0.25em,parsep=0pt,partopsep=0pt}
+
+% -------------------- 常用自定义命令 --------------------
+\newcommand{\mlExperiment}[2]{\subsection{实验#1：#2}}
+\newcommand{\mlConclusion}[1]{\par\noindent\textbf{结论#1：}}
+
+\emergencystretch=2em
+\input{results_rows.tex}
+\input{cost_rows.tex}
+\input{seeds_rows.tex}
+\input{paired_rows.tex}
+
+\begin{document}
+
+% -------------------- 封面 --------------------
+\begin{titlepage}
+  \centering
+  \vspace*{1.2cm}
+  {\heiti\zihao{1}\ReportCourse\par}
+  \vspace{1.5em}
+  {\heiti\zihao{1}课程报告\ReportNo\par}
+  \vspace{1.5em}{\heiti\zihao{3}MNIST 分类方法综合对比\par}
+  \vfill
+  {\kaishu\zihao{-3}姓名：\ReportName\par}
+  \vspace{0.8em}
+  {\kaishu\zihao{-3}学号：\ReportStudentID\par}
+  \vfill
+\end{titlepage}
+
+\section{任务描述}
+本次作业在 MNIST 手写数字数据集上实现 Logistic Regression、支持向量机（SVM）、多层感知机（MLP）、卷积神经网络（CNN）和视觉 Transformer（ViT），比较从线性判别、核方法到可学习图像表征的不同思路。实验既考察识别精度，也考察训练代价、推理速度、模型存储、类别混淆和结果稳定性。全部数值来自本次运行，未混用前几次作业的不同训练子集与测试结果。
+
+主要评价指标为准确率（Accuracy）和宏平均 F1（Macro-F1）。前者反映总体识别率，后者先计算各类别 F1 再等权平均，避免样本较多的类别掩盖其他类别的表现。另记录错误数、每类召回率与混淆矩阵。报告中的主表使用事先固定的神经网络随机种子 42；另外给出种子 42、43、44 的三次结果，不依据测试集挑选种子。
+
+\section{数据描述}
+MNIST 包含 60,000 张官方训练图像和 10,000 张官方测试图像，每张为 $28\times28$ 的单通道灰度图，标签为数字 0--9\cite{mnist}。本次直接复用仓库 \texttt{hw1/data/MNIST/raw} 中的数据，对四个压缩文件逐一校验官方 MD5；没有额外下载资源。
+
+从官方训练集按标签分层留出 6,000 张验证图像，剩余 54,000 张用于训练。使用 \texttt{train\_test\_split(stratify=y, random\_state=42)} 固定划分，所有方法共用同一组样本索引。官方测试集保持独立，不参与轮次选择和超参数设定。每个模型均实际使用全部 54,000 个训练样本；SVM 未采样缩减、未用 PCA 改变输入空间。训练索引和验证索引的 SHA-256、各类样本数量及原始文件 MD5 均保存在结果 JSON 中。
+
+\begin{table}[H]
+\centering
+\caption{数据划分与类别数量}
+\small
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+划分 & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 总计\\
+\midrule
+训练 & 5331 & 6068 & 5362 & 5518 & 5258 & 4879 & 5326 & 5638 & 5266 & 5354 & 54000\\
+验证 & 592 & 674 & 596 & 613 & 584 & 542 & 592 & 627 & 585 & 595 & 6000\\
+测试 & 980 & 1135 & 1032 & 1010 & 982 & 892 & 958 & 1028 & 974 & 1009 & 10000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{数据预处理与实验协议}
+所有方法将像素转为 float32，并统一除以 255，缩放到 $[0,1]$；该变换不估计数据统计量。Logistic、SVM、MLP 使用 784 维像素向量，CNN 保留二维网格，ViT 则将图像划分为图块。没有额外标准化、降维、数据增强或外部预训练；这使主要差异来自模型结构及其优化过程。
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+tr, va = train_test_split(
+    np.arange(60000), test_size=6000,
+    stratify=y, random_state=42
+)
+x = raw_images.astype(np.float32) / 255.0
+# The same tr/va indices are used by all five methods.
+\end{lstlisting}
+\end{minipage}\par\medskip
+
+Logistic 与 SVM 的参数事先固定，验证集仅作诊断，不进行测试集驱动的调参。三个神经网络均训练 20 轮，按\textbf{验证准确率最高、并列时验证损失最低}选择检查点，再报告其测试结果；不将验证集并回训练集重训。各方法的优化器不同，因此相同样本数不代表相同优化预算。本实验比较的是明确列出的实现方案，不声称搜索到各算法的最佳可能结果。
+
+三个神经网络共用 AdamW、初始学习率 $10^{-3}$、权重衰减 $10^{-4}$、批大小 256，以及 20 轮余弦退火。使用交叉熵损失，从随机初始化训练。MLP/CNN 的全连接隐藏层后设置 0.2 的 Dropout；ViT 使用 0.1 的 Dropout。随机种子同时控制 Python、NumPy、PyTorch、参数初始化和批次打乱；固定数据划分不随训练种子改变。
+
+运行环境为 \texttt{ml-26spring}：Python 3.11.15，NumPy 2.4.6，SciPy 1.17.1，scikit-learn 1.9.1，PyTorch 2.14.1+cu130，Matplotlib 3.11.2。CPU 为 AMD EPYC 7V13，浅层模型与统一 CPU 推理限制为 8 个线程；神经网络使用一张 NVIDIA A100 80GB。启用 PyTorch 确定性算法，关闭 cuDNN benchmark 与 TF32，并设置 cuBLAS 确定性工作区。相同软件和设备下可复现；跨硬件或底层库版本仍可能出现浮点差异。
+
+\section{算法介绍与实现}
+\subsection{Logistic Regression：线性概率基线}
+对输入 $x\in\mathbb{R}^{784}$，多项逻辑回归直接学习十类的线性打分，并用 Softmax 输出概率：
+\[
+p(y=k\mid x)=\frac{\exp(w_k^Tx+b_k)}{\sum_{j=0}^{9}\exp(w_j^Tx+b_j)}.
+\]
+训练最小化交叉熵及 $\ell_2$ 正则项。其类别边界为超平面，能利用每个像素的强弱，却无法直接描述复杂的笔画组合与形变。实现采用 scikit-learn 的多项逻辑回归\cite{logistic}，\texttt{solver=lbfgs, C=1, max\_iter=1000, tol=1e-4}，默认不惩罚截距。程序捕获收敛警告，若出现未收敛情况则停止生成该模型的正式结果。
+
+该模型仅有 $10\times784+10=7,850$ 个存储系数，训练目标具有凸性，部署开销小，权重也容易可视化解释。局限是输入像素空间中的线性表达能力不足。
+
+\subsection{SVM：非线性核与最大间隔}
+二分类软间隔 SVM 的基本目标为
+\[
+\min_{w,b,\xi}\ \frac12\|w\|_2^2+C\sum_i\xi_i,
+\quad y_i(w^T\phi(x_i)+b)\geq1-\xi_i,\quad \xi_i\geq0.
+\]
+采用 RBF 核 $K(x_i,x_j)=\exp(-\gamma\|x_i-x_j\|_2^2)$ 隐式构造非线性特征，使用 \texttt{SVC(C=5, kernel=rbf, gamma=scale)}；其中 $\gamma=1/(784\,\mathrm{Var}(X_{\rm train}))$ 仅依赖训练数据。十分类由库内部的一对一策略实现，共涉及 45 个二分类子问题\cite{svm}。核缓存上限为 2048 MiB，不启用额外的概率校准。
+
+预测依赖支持向量及其系数。其优点是不必手工设计网络结构，也能形成复杂判别边界；缺点是核计算随训练规模增长较快，存储和预测代价取决于支持向量数。支持向量数与神经网络参数数不是同一种复杂度指标，报告分别列示。
+
+\subsection{MLP：单隐藏层的浅层神经网络}
+使用一个隐藏层，结构为 $784\to256\to10$：
+\[
+h=\operatorname{ReLU}(W_1x+b_1),\qquad z=W_2\operatorname{Dropout}(h)+b_2.
+\]
+网络包含 203,530 个可训练参数。与 Logistic 相比，多了一层非线性特征组合，能识别弯曲和组合式的决策边界；但图像被展平后，网络未显式利用相邻像素关系，每个位置都要单独学习权重。实现位于 \nolinkurl{models.py} 的 \texttt{MLP} 类，输出原始 logits，直接送入交叉熵，不在损失前重复计算 Softmax。
+
+\subsection{CNN：局部连接与空间层次结构}
+CNN 结构为
+\[
+\begin{split}
+1\times28\times28 &\xrightarrow{3\times3\ \mathrm{Conv},\,32}\mathrm{ReLU}
+\xrightarrow{2\times2\ \mathrm{MaxPool}}32\times14\times14\\
+&\xrightarrow{3\times3\ \mathrm{Conv},\,64}\mathrm{ReLU}
+\xrightarrow{2\times2\ \mathrm{MaxPool}}64\times7\times7\\
+&\xrightarrow{\mathrm{Flatten}}3136\to128\to10.
+\end{split}
+\]
+两个卷积层均使用 padding=1，全连接隐藏层后使用 ReLU 与 Dropout。模型共 421,642 个参数。卷积核共享同一组局部特征提取权重，能够在多个位置检测笔画；池化减小分辨率并缓解小幅位置变化。需要注意：卷积的平移等变性与池化的局部鲁棒性，并不意味着整个含全连接分类头的模型严格平移不变。
+
+\subsection{ViT：图块序列与全局自注意力}
+使用适配 MNIST 的小型纯 ViT，而非 ImageNet 规格的大模型。每幅图像切为 $7\times7=49$ 个互不重叠的 $4\times4$ 图块，每个图块展平为 16 维向量，经线性层映射到 64 维。增加一个可学习 CLS token 与可学习位置编码，得到 $50\times64$ 的序列：
+\[
+Z_0=[x_{\rm CLS};x_p^1E;\ldots;x_p^{49}E]+E_{\rm pos}.
+\]
+采用四层 Pre-LayerNorm Transformer，每层四个注意力头，每头 16 维，前馈隐藏维度为 128，激活为 GELU：
+\[
+\begin{aligned}
+U_l&=Z_{l-1}+\operatorname{MSA}(\operatorname{LN}(Z_{l-1})),\\
+Z_l&=U_l+\operatorname{MLP}(\operatorname{LN}(U_l)),\\
+\operatorname{Attention}(Q,K,V)&=\operatorname{softmax}\left(QK^T/\sqrt{16}\right)V.
+\end{aligned}
+\]
+最后取 CLS 经过 LayerNorm 与线性分类头输出十类 logits。模型总计 139,018 个参数，没有卷积骨干，没有预训练权重。图块嵌入和位置编码沿用 ViT 的基本思路\cite{vit}，图块大小和网络宽度则针对 $28\times28$ 输入缩小。
+
+自注意力可以直接关联远距离笔画，但缺少 CNN 所具有的局部性与权重共享方式等空间先验。参数数目小并不代表运算代价小：每层需要对 token 对建立注意力，注意力矩阵开销随序列长度呈平方增长。在数据规模有限且从头训练的设定下，它可能需要更多优化或更合适的正则化。
+
+\subsection{代码组织与评估实现}
+\nolinkurl{data.py} 负责 IDX 解析、文件校验和划分；\nolinkurl{models.py} 定义三个神经网络；\nolinkurl{run_experiments.py} 训练并保存逐轮日志、检查点信息、混淆矩阵和逐样本预测；\nolinkurl{benchmark_cpu.py} 在统一 CPU 设置下复测推理；\nolinkurl{analyze.py} 根据保存的 JSON/NPZ 自动生成表格、图和配对统计结果。
+
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+val_loss, val_acc, _ = evaluate(model, xv, yv, batch_size)
+key = (val_acc, -val_loss)
+if key > best_key:
+    best_key = key
+    best_state = copy.deepcopy(model.state_dict())
+# Only after the full training procedure:
+model.load_state_dict(best_state)
+test_loss, _, pred = evaluate(model, xt, yt, batch_size)
+\end{lstlisting}
+\end{minipage}\par\medskip
+
+测试数据只在选择结束后评估，后续的三次计时只是重复同一固定模型的预测，不据此更新模型。保存逐样本预测可以独立重算 Accuracy、Macro-F1 和混淆矩阵，而不依赖日志中的汇总数字。
+
+\section{实验结果及分析}
+\mlExperiment{5.1}{统一测试集上的总体表现}
+\begin{table}[H]
+\centering
+\caption{主实验结果：神经网络统一使用种子 42，准确率单位为\%}
+\begin{tabular}{lrrrr}
+\toprule
+模型 & 测试准确率 & Macro-F1 & 错误数 & 验证准确率\\
+\midrule
+\ResultsRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/comparison.pdf}
+\caption{相同 10,000 张测试图像上的准确率与错误数。左图纵轴从 90\% 开始，右图给出完整错误数量，避免仅看截断纵轴夸大差异。}
+\end{figure}
+
+CNN 在主实验中达到 99.11\%（89 个错误），优于 RBF-SVM 的 98.34\%（166 个错误）；相对错误数减少约 46.4\%。MLP 与 ViT 均为 97.87\%（213 个错误），Logistic 为 92.49\%（751 个错误）。CNN 的优势在 Macro-F1 中也成立，说明收益不仅来自某一个数量较多的类别。CNN 准确率的 Wilson 95\% 区间约为 $[98.91\%,99.28\%]$，具体含义和局限见实验 5.5。
+
+Logistic 与 MLP 的差异说明，原始像素上的线性模型不足以描述全部数字书写变化，单隐藏层的非线性已带来明显收益。RBF-SVM 无需深度网络也能达到较高精度，表明核方法在规整、小图像的中等规模数据上仍具有竞争力。CNN 进一步利用局部笔画和二维结构，取得本设定下最高准确率。
+
+ViT 和 MLP 的正确总数相同，但两者的 Macro-F1、混淆位置与具体错误样本并不完全一致。这里不能由总准确率相同推出两个模型等价；也不能仅由单个种子对二者建立严格的优劣关系。
+
+\mlExperiment{5.2}{训练曲线与随机初始化稳定性}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/learning_curves.pdf}
+\caption{种子 42 的交叉熵与准确率曲线；虚线为按验证集选中的轮次。训练曲线来自带 Dropout 的批次优化过程，验证曲线来自关闭 Dropout 的评估模式，二者并非完全相同条件下的误差。}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{固定数据划分下的三次独立训练。标准差采用样本标准差，数值单位为百分点；末列依次给出三个种子的最佳验证轮次。}
+\begin{tabular}{lrrrrl}
+\toprule
+模型 & 种子42 & 种子43 & 种子44 & 均值 $\pm$ 标准差 & 最佳轮次\\
+\midrule
+\SeedsRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+种子 42 的 MLP 和 CNN 较早达到高准确率，最佳验证轮次分别为第 16 和 14 轮；ViT 为第 18 轮。ViT 第一轮验证准确率约为 79.98\%，最后一轮约为 97.92\%，说明它能够从头学习有效表征，但在统一轮次下早期学习明显较慢。CNN 最终训练准确率约为 99.83\%，与验证准确率存在间距；采用验证最佳检查点有助于避免只追求训练拟合。
+
+三种子结果中，CNN 平均准确率为 99.15\%，样本标准差约 0.03 个百分点；MLP 为 $97.89\%\pm0.04$ 个百分点；ViT 为 $97.93\%\pm0.08$ 个百分点。三个种子的 CNN 均高于本次其他模型的所有相应结果，支持其优势在这组初始化中较稳定。ViT 和 MLP 的差异较小，且三次训练不足以据此断言总体期望性能的确定排序。
+
+三次实验仅改变初始化、Dropout 与训练批次顺序，不改变数据划分。因此标准差度量的是本划分下的训练随机性，不是对不同数据采样、不同超参数或不同硬件的全面置信区间。浅层两种模型在此设定下不依赖随机初始化，未重复三次相同拟合来人为构造随机性统计。
+
+\mlExperiment{5.3}{类别混淆与错误样例}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/confusion_matrices.pdf}
+\caption{五种方法的混淆矩阵。颜色按真实类别逐行归一化；对角线数字为正确识别的原始样本数，标题括号中为总正确数。}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/class_recall.pdf}
+\caption{逐类别召回率，对应各混淆矩阵的归一化对角线。}
+\end{figure}
+
+Logistic 的较大混淆包括真实数字 $2\to8$（38 次）、$5\to3$（36 次）和 $5\to8$（31 次），显示仅靠线性像素组合难以区分相似轮廓。RBF-SVM 对大多数类别的混淆显著减少，但仍有 $7\to2$（11 次）及 $4\leftrightarrow9$（各 9 次）的错误。
+
+CNN 主实验中最大的单向混淆为 $5\to3$（7 次），$8\to9$、$4\to9$ 与 $2\to7$ 均为 5 次。ViT 则有 $7\to2$ 和 $4\to9$ 各 19 次。与总体准确率结合，这些数据说明 CNN 的改进分布于多个易混类别，而非仅提高某一个数字的识别。不能仅凭本组错例断言注意力机制无法处理局部笔画；该结果也可能受到训练长度、位置编码和超参数影响。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/error_examples.pdf}
+\caption{每个模型按官方测试集索引顺序取前八个错误样例，没有人工挑选；标题为“真实标签 $\to$ 预测标签”。不同行可能包含不同图像。}
+\end{figure}
+
+样例显示，笔画连接、倾斜、开口与闭合状态的变化会影响判别。某些图像肉眼也较难区分，但不能据此直接断言标签错误。该图只解释错误的形态，不作为评估整个错误分布的随机抽样证据。
+
+\mlExperiment{5.4}{训练、存储与统一 CPU 推理代价}
+\begin{table}[H]
+\centering
+\caption{种子 42 的资源记录。文件大小为未压缩检查点的实际 MiB；训练时间与统一 CPU 推理时间单位为秒。SV 表示支持向量。}
+\begin{tabular}{lrrrr}
+\toprule
+模型 & 参数/支持向量 & 文件 MiB & 训练流程/s & CPU推理/s\\
+\midrule
+\CostRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/cost.pdf}
+\caption{训练流程时间与统一 CPU 推理时间（均采用对数纵轴）。训练列包含不同设备与不同优化过程，不能直接解释为纯算法速度排名。}
+\end{figure}
+
+训练时间不包含数据加载与模型构造。Logistic/SVM 的时间是 CPU 上的单次 \texttt{fit}；神经网络的时间是 GPU 上完整 20 轮训练、每轮验证及最佳状态复制，不是只计算被选中的某轮或前若干轮。因设备与验证开销不同，训练列适合说明本次实际支出，不能据此断言某算法在同设备上更快。GPU 计时前后均同步，避免只计入异步任务提交时间。
+
+统一 CPU 推理则重新载入五个主实验检查点，使用相同的 8 线程、批大小 256、同一 10,000 张图像，预热一遍后测量三遍并取中位数。统计时间包含分批预测与预测标签拼接，不包含文件加载、输入读取和指标计算；全部 CPU 预测与原保存预测逐样本一致。原生 GPU 推理时间也保留在神经网络结果文件中。服务器有其他进程共享资源，耗时为本次观测值，不是独占服务器下的严格性能基准。
+
+Logistic 的检查点约为 0.031 MiB，统一 CPU 推理中位数约为 0.018 秒；MLP 约为 0.013 秒，两者在本次设置下都很快，小幅差距可能受到线程调度与底层实现影响。SVM 保存了 10,903 个支持向量，检查点约 66.76 MiB，统一 CPU 推理约需 51.44 秒，是其较明显的部署代价。CNN 和 ViT 的 CPU 推理分别约为 1.18 秒与 1.00 秒；因此，即便 CNN 在 GPU 上训练更快、准确率更高，也不能笼统断言它在任何推理设备和批大小下都更快。
+
+ViT 的参数量 139,018 少于 MLP 的 203,530 和 CNN 的 421,642，但这没有自动转化为本次实验中的精度或训练时间优势。参数数量主要描述可训练存储规模，不能完整刻画注意力矩阵、卷积中间特征和底层算子效率。
+
+\mlExperiment{5.5}{配对误差与结果不确定性}
+同一测试集上的模型预测互有关联，不能把两组准确率当成独立样本。以种子 42 的 CNN 为参照，对四种其他模型做双侧精确 McNemar 检验，统计“仅 CNN 正确”和“仅另一方法正确”的不一致样本，并用 Holm 方法校正四次比较。该检验分析固定检查点在此测试集上的配对差异，不度量训练随机性。
+
+\begin{table}[H]
+\centering
+\caption{探索性的配对检验结果。两列不一致数量之差等于两个模型正确数之差。}
+\begin{tabular}{lrrr}
+\toprule
+比较 & 仅CNN正确 & 仅另一方法正确 & Holm校正 $p$ 值\\
+\midrule
+\PairedRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+四项比较的 Holm 校正后 $p$ 值均小于 0.05，支持本次固定检查点下 CNN 与其他方法的配对识别差异；该结论不等价于证明算法在所有训练设置下的总体优劣。
+
+每个结果文件另外给出二项比例的 Wilson 95\% 区间。这是把测试图像视为独立样本时的有限测试集不确定性描述，不包含模型选择、随机训练、书写者相关性和分布偏移的影响。因此，无论配对检验还是三种子稳定性，都不能推出在其他数据集上一定保持相同排序。
+
+\section{综合比较与总结}
+\begin{table}[H]
+\centering
+\caption{五种方法的优缺点与适用条件}
+\small
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+方法 & 主要优势 & 主要局限 & 合适用途\\
+\midrule
+Logistic & 简洁、存储小、推理快、凸优化 & 线性边界无法充分表达笔画组合 & 低成本基线、资源紧张的简单任务\\
+RBF-SVM & 非线性分类能力强、无需深度结构 & 核训练和支持向量预测代价较大 & 中等规模、输入已规整的数据\\
+MLP & 一个隐藏层即可明显提升表达能力 & 缺少二维空间先验、位置变化需从数据学习 & 通用向量特征、小型神经网络基线\\
+CNN & 局部连接和共享卷积核适合图像笔画 & 结构带有特定空间假设，仍会受异常笔迹影响 & 本实验设定下的手写数字识别\\
+ViT & 全局交互灵活，可扩展统一序列建模 & 小数据从头训练和相同轮次下学习较困难 & 有更多数据、预训练或适配优化预算时进一步研究\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+本次完成了五种方法的独立实现或库调用、同划分的全量训练、三个神经网络的多种子重复，以及中文报告和可核验的实验记录。对本次 MNIST 从头训练任务，CNN 以主实验 99.11\%、三次均值 99.15\% 的准确率取得最佳表现；RBF-SVM 精度也较高，但需要较多支持向量；MLP 在实现复杂度与准确率之间提供了实用的基线。小型纯 ViT 可以有效分类手写数字，但在本次无预训练、无增强且统一 20 轮的设置下，没有超过 CNN。
+
+本实验的局限包括：只有一个固定的训练/验证划分；只重复了三个神经网络随机种子；浅层超参数为预设值，未开展对等规模的搜索；各模型的参数量、优化器和训练预算并非完全匹配；没有数据增强、预训练、跨数据集测试或扰动鲁棒性实验。尤其不能把 ViT 在本次设置中的表现解释为 Transformer 普遍弱于 CNN，也不能将参数量最少等同于计算量最小。
+
+后续可以在保持测试集独立的前提下，使用训练集与验证集研究 SVM 的 $C,\gamma$，对 ViT 比较更长训练、学习率预热、不同图块大小、平均池化分类头和数据增强。待全部设计确定后，再开展预先定义的最终测试或独立新测试集评估。这样才能区分结构先验、调参预算和数据规模各自的影响。
+
+\begin{thebibliography}{9}
+\bibitem{mnist} LeCun Y., Cortes C., Burges C. MNIST handwritten digit database. 数据说明见 TensorFlow Datasets: \url{https://www.tensorflow.org/datasets/catalog/mnist}.
+\bibitem{logistic} scikit-learn. Linear Models: Logistic Regression. \url{https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression}.
+\bibitem{svm} scikit-learn. Support Vector Machines. \url{https://scikit-learn.org/stable/modules/svm.html}.
+\bibitem{vit} Dosovitskiy A., et al. An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale. ICLR, 2021. \url{https://arxiv.org/abs/2010.11929}.
+\end{thebibliography}
+
+\end{document}

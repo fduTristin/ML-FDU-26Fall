@@ -1,0 +1,11 @@
+data/
+checkpoints/
+__pycache__/
+report/*.aux
+report/*.log
+report/*.out
+report/*.pdf
+report/*.toc
+report/*.xdv
+report/*.fls
+report/*.fdb_latexmk

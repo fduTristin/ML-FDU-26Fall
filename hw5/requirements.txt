@@ -1,0 +1,9 @@
+# Versions recorded in the existing ml-26spring environment.
+# PyTorch's local CUDA build is 2.14.1+cu130 (see results/manifest_*.json).
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+torch==2.14.1
+joblib==1.6.0
+threadpoolctl==3.7.0

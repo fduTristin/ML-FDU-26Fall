@@ -1,0 +1,67 @@
+[
+  {
+    "model": "logistic",
+    "seed42_accuracy": 0.9249,
+    "accuracy_mean": 0.9249,
+    "accuracy_std": null,
+    "macro_f1": 0.9237750246552754,
+    "runs": 1,
+    "errors": 751,
+    "fit_seconds": 10.926907151937485,
+    "checkpoint_bytes": 32335,
+    "parameter_count": 7850,
+    "cpu_inference_seconds": 0.017974195070564747
+  },
+  {
+    "model": "svm",
+    "seed42_accuracy": 0.9834,
+    "accuracy_mean": 0.9834,
+    "accuracy_std": null,
+    "macro_f1": 0.98331368443122,
+    "runs": 1,
+    "errors": 166,
+    "fit_seconds": 136.59274665010162,
+    "checkpoint_bytes": 70000171,
+    "parameter_count": null,
+    "cpu_inference_seconds": 51.43533385382034
+  },
+  {
+    "model": "mlp",
+    "seed42_accuracy": 0.9787,
+    "accuracy_mean": 0.9789,
+    "accuracy_std": 0.000435889894354083,
+    "macro_f1": 0.9786004184670019,
+    "runs": 3,
+    "errors": 213,
+    "fit_seconds": 9.471631387947127,
+    "checkpoint_bytes": 816571,
+    "parameter_count": 203530,
+    "cpu_inference_seconds": 0.01317373919300735
+  },
+  {
+    "model": "cnn",
+    "seed42_accuracy": 0.9911,
+    "accuracy_mean": 0.9914999999999999,
+    "accuracy_std": 0.00034641016151380137,
+    "macro_f1": 0.9910287686162784,
+    "runs": 3,
+    "errors": 89,
+    "fit_seconds": 18.01727623795159,
+    "checkpoint_bytes": 1690103,
+    "parameter_count": 421642,
+    "cpu_inference_seconds": 1.1812507379800081
+  },
+  {
+    "model": "vit",
+    "seed42_accuracy": 0.9787,
+    "accuracy_mean": 0.9793,
+    "accuracy_std": 0.0007937253933193527,
+    "macro_f1": 0.9786081590567826,
+    "runs": 3,
+    "errors": 213,
+    "fit_seconds": 51.481103863799945,
+    "checkpoint_bytes": 573365,
+    "parameter_count": 139018,
+    "cpu_inference_seconds": 1.00349056487903
+  }
+]
